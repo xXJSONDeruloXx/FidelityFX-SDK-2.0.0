@@ -31,22 +31,36 @@ jobs:
       
     - name: Restore NuGet packages
       run: nuget restore Kits/FidelityFX/upscalers/dx12/amd_fidelityfx_upscaler_dx12_2022.sln
+    
+    - name: Create shader output directories
+      run: |
+        New-Item -ItemType Directory -Force -Path "Kits/FidelityFX/upscalers/dx12/x64/Release/ffx_sc_output"
+      shell: pwsh
       
+    - name: Build INT8 Shaders
+      run: |
+        cd Kits\FidelityFX\upscalers\fsr4\dx12
+        call BuildFSR4Int8Shaders.bat "%GITHUB_WORKSPACE%\Kits\FidelityFX\upscalers\dx12\" "..\..\" "x64\Release\"
+      shell: cmd
+      
+    - name: List INT8 shader output
+      run: |
+        echo "=== INT8 Shader Headers ==="
+        dir Kits\FidelityFX\upscalers\dx12\x64\Release\ffx_sc_output\*i8*.h 2>nul || echo "No INT8 headers found"
+        echo "=== All files in ffx_sc_output ==="
+        dir Kits\FidelityFX\upscalers\dx12\x64\Release\ffx_sc_output\ 2>nul || echo "ffx_sc_output directory empty"
+      shell: cmd
+        
     - name: Build Release x64
       run: |
         msbuild Kits/FidelityFX/upscalers/dx12/amd_fidelityfx_upscaler_dx12_2022.sln /p:Configuration=Release /p:Platform=x64 /m
         
-    - name: Build Debug x64
-      run: |
-        msbuild Kits/FidelityFX/upscalers/dx12/amd_fidelityfx_upscaler_dx12_2022.sln /p:Configuration=Debug /p:Platform=x64 /m
-      continue-on-error: true  # Debug build is optional
-      
     - name: List build outputs
       run: |
         echo "=== Release Build Output ==="
-        dir Kits\FidelityFX\upscalers\dx12\x64\Release\
+        dir Kits\FidelityFX\upscalers\dx12\x64\Release\*.dll 2>nul || echo "No DLLs found"
         echo "=== Bin folder ==="
-        dir Kits\FidelityFX\bin\ 2>$null || echo "Bin folder not found"
+        dir Kits\FidelityFX\bin\*.dll 2>nul || echo "Bin folder DLLs not found"
       shell: cmd
       
     - name: Upload Release DLL
@@ -60,17 +74,6 @@ jobs:
           Kits/FidelityFX/bin/*.dll
           Kits/FidelityFX/bin/*.lib
         if-no-files-found: warn
-        
-    - name: Upload Debug DLL
-      uses: actions/upload-artifact@v4
-      if: success() || failure()
-      with:
-        name: fsr4-upscaler-int8-debug
-        path: |
-          Kits/FidelityFX/upscalers/dx12/x64/Debug/*.dll
-          Kits/FidelityFX/upscalers/dx12/x64/Debug/*.lib
-          Kits/FidelityFX/upscalers/dx12/x64/Debug/*.pdb
-        if-no-files-found: ignore
 
   release:
     needs: build
